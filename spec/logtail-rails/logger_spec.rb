@@ -106,6 +106,15 @@ RSpec.describe Logtail::Logger, :rails_23 => true do
       expect(res).to eq(log_double)
     end
 
+    it "passes verify_ssl to the HTTP log device" do
+      allow(Rails.env).to receive(:test?).and_return(false)
+      expect(Logtail::LogDevices::HTTP).to receive(:new).with("foo", hash_including(verify_ssl: false)).and_return(StringIO.new)
+
+      Logtail::Logger.create_default_logger("foo", verify_ssl: false)
+    ensure
+      Logtail::Logger.instance_variable_set(:@better_stack_logger_created, nil)
+    end
+
     it "should not load Sidekiq if it hasn't been required" do
       Logtail::Logger.create_default_logger("foo")
 
