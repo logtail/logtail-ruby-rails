@@ -59,6 +59,9 @@ module Logtail
       logger
     end
 
+    # Creates the logger that sends logs to Better Stack. The options go to Logtail::LogDevices::HTTP.new, e.g.
+    # `ingesting_host:` and `verify_ssl:` (true by default, `false` turns off TLS certificate verification, e.g.
+    # behind a proxy that intercepts TLS; logtail 0.1.24 and higher).
     def self.create_default_logger(source_token, options = {})
       # Handle backward-compatibility of argument names from v0.2.9
       options[:ingesting_host] ||= options[:telemetry_host] if options[:telemetry_host].present?
