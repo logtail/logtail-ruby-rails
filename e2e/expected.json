@@ -105,5 +105,15 @@
     "level": "info",
     "message_prefix": "Completed 500 Internal Server Error in ",
     "contains": {"event": {"http_response_sent": {"status": 500}}, "context": {"http": {"path": "/raise_error"}}}
+  },
+  {
+    "level": "info",
+    "message": "Started GET \"/missing_page\"",
+    "contains": {"event": {"http_request_received": {"method": "GET", "path": "/missing_page", "host": "127.0.0.1", "port": 3000}}, "context": {"http": {"method": "GET", "path": "/missing_page", "remote_addr": "127.0.0.1"}}}
+  },
+  {
+    "level": "info",
+    "message_prefix": "Completed 404 Not Found in ",
+    "contains": {"event": {"http_response_sent": {"status": 404}}, "context": {"http": {"path": "/missing_page"}}}
   }
 ]

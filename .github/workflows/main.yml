@@ -144,3 +144,16 @@ jobs:
 
       - name: Run tests
         run: bundle exec rspec --format documentation
+
+  dashboards:
+    name: Dashboard check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      - name: Unit tests of the dashboard check
+        run: ruby .github/actions/verify-dashboards/run_test.rb

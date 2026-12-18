@@ -2,10 +2,13 @@ name: E2E
 
 # Proves that the gem still delivers a Rails app's logs to Better Stack. Every job creates its own ruby source through
 # the Telemetry API, warms it up, starts the example project (example-project/, a Rails app) with that source's token
-# and ingesting host the way its README tells customers to (bin/rails server), requests /send_logs and /raise_error,
-# stops the server with Ctrl-C, reads the stored rows back through the testing team's SQL API connection, checks them
-# exactly against e2e/expected.json (nothing missing, extra or duplicated), and deletes the source again, together with
-# sources of earlier runs left behind for more than 3 hours. e2e/plan.sh plans four legs:
+# and ingesting host the way its README tells customers to (bin/rails server), requests /send_logs, /raise_error and
+# /missing_page, stops the server with Ctrl-C, reads the stored rows back through the testing team's SQL API connection,
+# checks them exactly against e2e/expected.json (nothing missing, extra or duplicated), runs every chart query of the
+# Ruby on Rails dashboard template on the source (.github/actions/verify-dashboards, a copy of the one in
+# BetterStackHQ/e2e-testing), and deletes the source again, together with sources of earlier runs left behind for more
+# than 3 hours. The template's charts read the metrics that Better Stack makes from the gem's logs on a ruby source, so
+# a Rails version that changes its log events fails the job. e2e/plan.sh plans four legs:
 #   floor   the oldest Rails the example runs on (its config.load_defaults, 7.1) at its newest patch, on the oldest Ruby
 #           that release allows, with logtail and logtail-rack at logtail-rails.gemspec's floors. The gemspec allows
 #           Rails 5.0 and Ruby 2.5, which only the unit tests (main.yml) cover.
@@ -226,6 +229,30 @@ jobs:
           collection: ${{ steps.source.outputs.collection }}
           expected: out/expected.json
 
+      # The floor leg's Ruby is older than the dashboard check needs, and the check tests the template, not this Ruby.
+      - name: "[Setup] Ruby for the dashboard check"
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+
+      - name: "[Verify] The Ruby on Rails dashboard has data"
+        uses: ./.github/actions/verify-dashboards
+        with:
+          api-token: ${{ secrets.TEST_TEAM_TELEMETRY_API }}
+          source-id: ${{ steps.source.outputs.id }}
+          out: out/dashboards
+          dashboards: |
+            [
+              {"id": 612067, "name": "Ruby on Rails", "may_be_empty": {
+                "Jobs processed": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs",
+                "Jobs enqueued vs processed": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs",
+                "Failed jobs": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs",
+                "Job duration p95": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs",
+                "Queue latency p95": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs",
+                "Busiest queues": "Sidekiq charts read OpenTelemetry spans of Sidekiq jobs, the example app sends only logs"
+              }}
+            ]
+
       - name: "[Cleanup] Delete this job's source and stale ones of earlier runs"
         if: ${{ always() }}
         uses: ./.github/actions/cleanup-sources
@@ -239,11 +266,12 @@ jobs:
         run: |
           if [ -f out/summary.md ]; then
             { echo; cat out/summary.md; } >> "$GITHUB_STEP_SUMMARY"
-            # The Linear issue names the job and links the run, so it gets the versions, the read-back and the
-            # cleanup only when that left something behind. Without a read-back summary the notifier takes the
-            # job's ::error:: lines instead.
+            # The Linear issue names the job and links the run, so it gets the versions, the read-back, the dashboard
+            # check and the cleanup only when that left something behind. Without a read-back summary the notifier
+            # takes the job's ::error:: lines instead.
             mkdir -p report
             { cat out/versions.md; echo; cat out/summary.md; } > report/summary.md
+            if [ -f out/dashboards/summary.md ]; then { echo; cat out/dashboards/summary.md; } >> report/summary.md; fi
             if grep -q '❌' out/cleanup.md 2>/dev/null; then { echo; cat out/cleanup.md; } >> report/summary.md; fi
           else
             { echo; echo "❌ Stopped before the rows were read back, see the failed step."; } >> "$GITHUB_STEP_SUMMARY"
