@@ -3,8 +3,9 @@
 # leg's Rails, logtail and logtail-rack versions. The output goes to out/<command>.log as well, and a failure ends with
 # one ::error:: line giving the reason.
 #   e2e/example.sh install   pins the leg's versions in the example's Gemfile and runs bundle install
-#   e2e/example.sh run       starts bin/rails server, requests /send_logs and /raise_error, and stops the server with
-#                            Ctrl-C (SIGINT); the logs go to BETTER_STACK_INGESTING_HOST with BETTER_STACK_SOURCE_TOKEN
+#   e2e/example.sh run       starts bin/rails server, requests /send_logs, /raise_error and /missing_page, and stops the
+#                            server with Ctrl-C (SIGINT); the logs go to BETTER_STACK_INGESTING_HOST with
+#                            BETTER_STACK_SOURCE_TOKEN
 # Env: RAILS (a release, or main with RAILS_REF the commit), SQLITE3 (a requirement, or empty for the Gemfile's own),
 #      LOGTAIL and LOGTAIL_RACK (releases, or empty for whatever Bundler picks), CLIENT (the logtail-rails release; on
 #      pushes and pull requests e2e.yml has installed the gem built from the checkout under that version).
@@ -52,6 +53,9 @@ case "$1" in
     # The action raises, Rails answers with its error page.
     RAISE_ERROR=$(curl -sS -m 30 -o "$OUT/raise_error.html" -w '%{http_code}' "http://127.0.0.1:$PORT/raise_error") || RAISE_ERROR=000
     [ "$RAISE_ERROR" = 500 ] || FAILED="${FAILED:+$FAILED, }GET /raise_error answered HTTP $RAISE_ERROR, not 500"
+    # No route matches, Rails answers 404. The Ruby on Rails dashboard template lists the URLs with the most 404s.
+    MISSING_PAGE=$(curl -sS -m 30 -o "$OUT/missing_page.html" -w '%{http_code}' "http://127.0.0.1:$PORT/missing_page") || MISSING_PAGE=000
+    [ "$MISSING_PAGE" = 404 ] || FAILED="${FAILED:+$FAILED, }GET /missing_page answered HTTP $MISSING_PAGE, not 404"
     # Ctrl-C, as a customer stops it. Puma stops gracefully and the HTTP log device sends what is still buffered
     # when the process exits.
     kill -INT "$SERVER"

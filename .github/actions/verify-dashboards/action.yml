@@ -1,0 +1,38 @@
+# Runs every chart query of dashboard templates on a source and checks that the charts have data.
+# The logic is in run.rb, which reads only environment variables, so it runs the same way outside of Actions.
+name: "Verify dashboard templates"
+description: "Polls the chart queries of dashboard templates on a source until every chart has data"
+
+inputs:
+  api-token:
+    description: "Telemetry API token of the team that owns the source"
+    required: true
+  source-id:
+    description: "Source to run the queries on, the source-id output of create-collector or the id output of create-source"
+    required: true
+  dashboards:
+    description: >-
+      JSON array of templates, each {"id": ..., "name": ...} with an optional "may_be_empty": {"<chart name>": "<why>"}
+      and an optional "must_show": {"<chart name>": "<series>"}. A chart in may_be_empty passes without data, and its
+      query must still run without an error. A chart in must_show passes only when that series has data. Both
+      lists also take one query of a chart that has several, as the log names it: "<chart name> (query 2)". The id is the one of the
+      template's own dashboard, the one GET /api/v2/dashboards/<id>/export answers for with the token of any team.
+    required: true
+  out:
+    description: "Directory for summary.md"
+    default: out
+  deadline-seconds:
+    description: "How long to wait for every chart to have data"
+    default: "300"
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        INPUT_API_TOKEN: ${{ inputs.api-token }}
+        INPUT_SOURCE_ID: ${{ inputs.source-id }}
+        INPUT_DASHBOARDS: ${{ inputs.dashboards }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_DEADLINE_SECONDS: ${{ inputs.deadline-seconds }}
+      run: ruby "${{ github.action_path }}/run.rb"
